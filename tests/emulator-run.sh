@@ -1,6 +1,9 @@
 #!/bin/sh
 # Runs inside the emulator job: installs the test build, runs tests/../androidTest, pulls screenshots.
 set -x
+# the pretend Sunsynk, started here so it lives as long as the emulator does
+nohup java -Dfile.encoding=UTF-8 -cp /tmp/fake FakeSunsynk 8765 > /tmp/fake.log 2>&1 &
+for i in 1 2 3 4 5 6 7 8 9 10; do curl -sf http://127.0.0.1:8765/__writes && break; sleep 1; done
 APK=app/build/outputs/apk/emu/app-emu.apk
 TEST_APK=app/build/outputs/apk/androidTest/emu/app-emu-androidTest.apk
 ls -la app/build/outputs/apk/*/ app/build/outputs/apk/androidTest/*/ || true

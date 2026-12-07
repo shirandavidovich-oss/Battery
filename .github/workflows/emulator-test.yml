@@ -24,13 +24,10 @@ jobs:
         with:
           gradle-version: "8.7"
 
-      - name: Start the pretend Sunsynk
+      - name: Compile the pretend Sunsynk
         run: |
           mkdir -p /tmp/fake
           javac -encoding UTF-8 -d /tmp/fake tests/stubs/org/json/*.java tests/FakeSunsynk.java
-          nohup java -Dfile.encoding=UTF-8 -cp /tmp/fake FakeSunsynk 8765 > /tmp/fake.log 2>&1 &
-          sleep 3
-          curl -sf http://127.0.0.1:8765/__state | head -c 200; echo
 
       - name: Build the test app
         run: |
