@@ -11,8 +11,13 @@ android {
         minSdk 26
         targetSdk 34
         versionCode((System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInteger())
-        versionName "1.0"
+        versionName "1.1"
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        buildConfigField "String", "API_BASE", '"https://api.sunsynk.net"'
+        manifestPlaceholders = [cleartext: "false"]
     }
+
+    buildFeatures { buildConfig true }
 
     // One fixed key, so each new build installs over the previous one.
     signingConfigs {
@@ -26,10 +31,25 @@ android {
 
     buildTypes {
         debug { signingConfig signingConfigs.debug }
+        // Only for the emulator test: talks to tests/FakeSunsynk.java on the computer running the emulator
+        // (10.0.2.2 is that computer, seen from inside the emulator). Never published.
+        emu {
+            initWith debug
+            buildConfigField "String", "API_BASE", '"http://10.0.2.2:8765"'
+            manifestPlaceholders = [cleartext: "true"]
+        }
     }
+    testBuildType "emu"
 
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
     }
+}
+
+dependencies {
+    androidTestImplementation "androidx.test:runner:1.6.2"
+    androidTestImplementation "androidx.test:core:1.6.1"
+    androidTestImplementation "androidx.test.ext:junit:1.2.1"
+    androidTestImplementation "junit:junit:4.13.2"
 }

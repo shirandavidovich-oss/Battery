@@ -17,7 +17,8 @@ import java.nio.charset.StandardCharsets;
  * Every method here does network work, so call it off the main thread.
  */
 public class SunsynkApi {
-    static final String API = "https://api.sunsynk.net";
+    /** The real server. Tests (and the emulator build) point this at a fake one. */
+    public static volatile String base = "https://api.sunsynk.net";
     static final int TIMEOUT_MS = 20000;
 
     /** kind lets the screen choose its words: a refused login is never retried by itself. */
@@ -40,7 +41,7 @@ public class SunsynkApi {
             throw new ApiException("חסרים אימייל או סיסמה", ApiException.AUTH);
 
         long n1 = System.currentTimeMillis();
-        JSONObject pk = request("GET", API + "/anonymous/publicKey?source=" + Crypto.SOURCE
+        JSONObject pk = request("GET", base + "/anonymous/publicKey?source=" + Crypto.SOURCE
                 + "&nonce=" + n1 + "&sign=" + Crypto.publicKeySign(n1), null, null);
         String key = null;
         if (pk.optInt("code", -1) == 0) {
@@ -64,7 +65,7 @@ public class SunsynkApi {
         } catch (Exception e) {
             throw new ApiException("הצפנת הסיסמה נכשלה: " + e.getMessage(), ApiException.SERVER);
         }
-        JSONObject tok = request("POST", API + "/oauth/token/new", body.toString(), null);
+        JSONObject tok = request("POST", base + "/oauth/token/new", body.toString(), null);
         JSONObject data = tok.optJSONObject("data");
         if (tok.optInt("code", -1) != 0 || data == null || data.optString("access_token", "").isEmpty()) {
             String msg = tok.optString("msg", "");
@@ -122,7 +123,7 @@ public class SunsynkApi {
      */
     public static void writeSettings(String token, String sn, JSONObject settings) throws ApiException {
         JSONObject body = SettingsBody.build(sn, settings);
-        JSONObject r = request("POST", API + "/api/v1/common/setting/" + enc(sn) + "/set", body.toString(), token);
+        JSONObject r = request("POST", base + "/api/v1/common/setting/" + enc(sn) + "/set", body.toString(), token);
         if (r.optInt("code", -1) != 0) {
             String msg = r.optString("msg", "");
             throw new ApiException("Sunsynk לא קיבל את השינוי" + (msg.isEmpty() ? "" : " (" + msg + ")")
@@ -133,7 +134,7 @@ public class SunsynkApi {
     // ------------------------------------------------------------------ plumbing
 
     static JSONObject get(String token, String path) throws ApiException {
-        JSONObject j = request("GET", API + path, null, token);
+        JSONObject j = request("GET", base + path, null, token);
         if (j.optInt("code", -1) != 0) {
             String msg = j.optString("msg", "");
             throw new ApiException("Sunsynk סירב לבקשה" + (msg.isEmpty() ? "" : " (" + msg + ")"), ApiException.SERVER);

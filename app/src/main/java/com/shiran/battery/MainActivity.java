@@ -39,8 +39,7 @@ public class MainActivity extends Activity {
     static final String ACTION_ON = "com.shiran.battery.BACKUP_ON";
     static final String ACTION_OFF = "com.shiran.battery.BACKUP_OFF";
     static final int REFRESH_MS = 60_000;
-    /** every slot at least this full, with grid charging on, counts as "backup on" */
-    static final int BACKUP_MIN = 50;
+    static final int BACKUP_MIN = BackupController.BACKUP_MIN;
 
     // colours
     static final int BG = 0xFF0F1418, CARD = 0xFF18222A, TEXT = 0xFFECEFF1, DIM = 0xFF9AA5AE,
@@ -70,6 +69,7 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         vault = new Vault(this);
+        SunsynkApi.base = BuildConfig.API_BASE;   // the real Sunsynk, or the fake one in the emulator test build
         target = vault.getInt("target", 90);
         if (hasAccount()) showMain(); else showLogin();
         handleShortcut(getIntent());
@@ -150,7 +150,7 @@ public class MainActivity extends Activity {
                         }
                         vault.put("email", e);
                         vault.putSecret("password", p);
-                        saveToken(t);
+                        BackupController.saveToken(vault, t);
                         pickInverter(invs);
                     });
                 } catch (SunsynkApi.ApiException ex) {
@@ -313,19 +313,23 @@ public class MainActivity extends Activity {
 
     // ================================================================== actions
 
+    private BackupController controller() {
+        BackupController.Account acc = new BackupController.Account() {
+            @Override public String email() { return vault.get("email"); }
+            @Override public String password() { return vault.getSecret("password"); }
+        };
+        return new BackupController(vault, acc, vault.get("sn"));
+    }
+
     private void refresh(boolean showSpinner) {
         if (showSpinner) setBusy(true, "מעדכן…");
         worker.execute(() -> {
             try {
-                String sn = vault.get("sn");
-                double soc = withToken(t -> SunsynkApi.batterySoc(t, sn));
-                JSONObject s = withToken(t -> SunsynkApi.readSettings(t, sn));
-                boolean on = SettingsBody.isBackup(s, BACKUP_MIN);
-                int low = SettingsBody.lowestCap(s);
+                BackupController.Result r = controller().status();
                 ui.post(() -> {
-                    showSoc(soc);
+                    showSoc(r.soc);
                     setBusy(false, "עודכן ב-" + now());
-                    showMode(on, low);
+                    showMode(r.backupOn, r.lowest);
                 });
             } catch (SunsynkApi.ApiException e) {
                 ui.post(() -> failed(e));
@@ -338,21 +342,13 @@ public class MainActivity extends Activity {
         setBusy(true, "שולח ל-Sunsynk: טעינה ל-" + tgt + "%…");
         worker.execute(() -> {
             try {
-                String sn = vault.get("sn");
-                JSONObject s = withToken(t -> SunsynkApi.readSettings(t, sn));
-                // remember the normal settings, unless backup is already on (then they are already remembered)
-                if (!SettingsBody.isBackup(s, BACKUP_MIN)) vault.put("snapshot", SettingsBody.snapshot(s).toString());
-                JSONObject want = SettingsBody.backup(s, tgt);
-                withToken(t -> { SunsynkApi.writeSettings(t, sn, want); return null; });
-                JSONObject check = withToken(t -> SunsynkApi.readSettings(t, sn));
-                boolean ok = SettingsBody.isBackup(check, tgt);
-                double soc = withToken(t -> SunsynkApi.batterySoc(t, sn));
+                BackupController.Result r = controller().turnOn(tgt);
                 ui.post(() -> {
-                    showSoc(soc);
-                    showMode(ok, SettingsBody.lowestCap(check));
-                    setBusy(false, ok ? "✓ נשלח. הסוללה תיטען מהרשת עד " + tgt + "% ותישאר שם עד \"חזור לרגיל\"."
+                    showSoc(r.soc);
+                    showMode(r.backupOn, r.lowest);
+                    setBusy(false, r.confirmed ? "✓ נשלח. הסוללה תיטען מהרשת עד " + tgt + "% ותישאר שם עד \"חזור לרגיל\"."
                             : "Sunsynk קיבל את הבקשה, אבל ההגדרה עוד לא התעדכנה. נסו רענון בעוד דקה.");
-                    toast(ok ? "גיבוי הופעל: טעינה ל-" + tgt + "%" : "ההגדרה עוד לא התעדכנה");
+                    toast(r.confirmed ? "גיבוי הופעל: טעינה ל-" + tgt + "%" : "ההגדרה עוד לא התעדכנה");
                 });
             } catch (SunsynkApi.ApiException e) {
                 ui.post(() -> failed(e));
@@ -364,25 +360,14 @@ public class MainActivity extends Activity {
         setBusy(true, "מחזיר להגדרות הרגילות…");
         worker.execute(() -> {
             try {
-                String sn = vault.get("sn");
-                JSONObject s = withToken(t -> SunsynkApi.readSettings(t, sn));
-                String snapText = vault.get("snapshot");
-                JSONObject snap = null;
-                try { if (snapText != null) snap = new JSONObject(snapText); } catch (Exception ignored) {}
-                final boolean usedFallback = snap == null;
-                JSONObject want = usedFallback ? SettingsBody.fallbackNormal(s) : SettingsBody.restore(s, snap);
-                withToken(t -> { SunsynkApi.writeSettings(t, sn, want); return null; });
-                JSONObject check = withToken(t -> SunsynkApi.readSettings(t, sn));
-                boolean ok = !SettingsBody.isBackup(check, BACKUP_MIN);
-                if (ok) vault.remove("snapshot");
-                double soc = withToken(t -> SunsynkApi.batterySoc(t, sn));
+                BackupController.Result r = controller().turnOff();
                 ui.post(() -> {
-                    showSoc(soc);
-                    showMode(!ok, SettingsBody.lowestCap(check));
-                    setBusy(false, !ok ? "Sunsynk קיבל את הבקשה, אבל ההגדרה עוד לא התעדכנה. נסו רענון בעוד דקה."
-                            : usedFallback ? "✓ חזר לרגיל (25% בכל השעות, כי ההגדרות הקודמות לא נשמרו בטלפון הזה)."
+                    showSoc(r.soc);
+                    showMode(r.backupOn, r.lowest);
+                    setBusy(false, !r.confirmed ? "Sunsynk קיבל את הבקשה, אבל ההגדרה עוד לא התעדכנה. נסו רענון בעוד דקה."
+                            : r.usedFallback ? "✓ חזר לרגיל (25% בכל השעות, כי ההגדרות הקודמות לא נשמרו בטלפון הזה)."
                             : "✓ חזר בדיוק להגדרות שהיו לפני הגיבוי.");
-                    toast(ok ? "חזר למצב רגיל" : "ההגדרה עוד לא התעדכנה");
+                    toast(r.confirmed ? "חזר למצב רגיל" : "ההגדרה עוד לא התעדכנה");
                 });
             } catch (SunsynkApi.ApiException e) {
                 ui.post(() -> failed(e));
@@ -400,35 +385,6 @@ public class MainActivity extends Activity {
             vault.remove("password", "token", "tokenExp");
             showLogin();
         }
-    }
-
-    // ================================================================== token
-
-    interface Call<T> { T run(String token) throws SunsynkApi.ApiException; }
-
-    /** Runs a call with a valid token, logging in again once if the token has died. Worker thread only. */
-    private <T> T withToken(Call<T> call) throws SunsynkApi.ApiException {
-        String t = vault.get("token");
-        if (t == null || vault.getLong("tokenExp") < System.currentTimeMillis()) t = freshToken();
-        try {
-            return call.run(t);
-        } catch (SunsynkApi.ApiException e) {
-            if (e.kind != SunsynkApi.ApiException.EXPIRED) throw e;
-            return call.run(freshToken());
-        }
-    }
-
-    private String freshToken() throws SunsynkApi.ApiException {
-        String pw = vault.getSecret("password");
-        if (pw == null) throw new SunsynkApi.ApiException("צריך להתחבר מחדש", SunsynkApi.ApiException.AUTH);
-        SunsynkApi.Token t = SunsynkApi.login(vault.get("email"), pw);
-        saveToken(t);
-        return t.accessToken;
-    }
-
-    private void saveToken(SunsynkApi.Token t) {
-        vault.put("token", t.accessToken);
-        vault.putLong("tokenExp", t.expiresAt);
     }
 
     // ================================================================== small helpers

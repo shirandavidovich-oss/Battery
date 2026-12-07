@@ -18,7 +18,7 @@ import javax.crypto.spec.GCMParameterSpec;
  * The app's memory on the phone. The Sunsynk password is locked with a key that lives in the
  * phone's secure hardware (Android Keystore), so the stored copy is useless off this phone.
  */
-public class Vault {
+public class Vault implements BackupController.Store {
     private static final String KEY_ALIAS = "battery_vault";
     private final SharedPreferences prefs;
 
@@ -26,12 +26,20 @@ public class Vault {
         prefs = ctx.getSharedPreferences("battery", Context.MODE_PRIVATE);
     }
 
-    public String get(String k) { return prefs.getString(k, null); }
+    @Override
+    public String get(String k) {
+        try { return prefs.getString(k, null); }
+        catch (ClassCastException e) { return null; }   // stored as another type by an older build
+    }
     public long getLong(String k) { return prefs.getLong(k, 0); }
     public int getInt(String k, int def) { return prefs.getInt(k, def); }
+    @Override
     public void put(String k, String v) { prefs.edit().putString(k, v).apply(); }
     public void putLong(String k, long v) { prefs.edit().putLong(k, v).apply(); }
     public void putInt(String k, int v) { prefs.edit().putInt(k, v).apply(); }
+    @Override
+    public void remove(String key) { prefs.edit().remove(key).apply(); }
+
     public void remove(String... keys) {
         SharedPreferences.Editor e = prefs.edit();
         for (String k : keys) e.remove(k);

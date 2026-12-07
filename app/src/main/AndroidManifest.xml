@@ -8,7 +8,8 @@
         android:roundIcon="@mipmap/ic_launcher"
         android:theme="@style/BatteryTheme"
         android:supportsRtl="true"
-        android:allowBackup="false">
+        android:allowBackup="false"
+        android:usesCleartextTraffic="${cleartext}">
         <activity
             android:name=".MainActivity"
             android:exported="true"

@@ -10,7 +10,7 @@ public final class SettingsBody {
     private SettingsBody() {}
 
     /** The System Mode fields the set call takes (as openHAB's Sunsynk binding sends them). */
-    static final String[] FIELDS = {
+    public static final String[] FIELDS = {
         "safetyType", "battMode", "solarSell", "pvMaxLimit", "energyMode", "peakAndVallery", "sysWorkMode",
         "sellTime1", "sellTime2", "sellTime3", "sellTime4", "sellTime5", "sellTime6",
         "sellTime1Pac", "sellTime2Pac", "sellTime3Pac", "sellTime4Pac", "sellTime5Pac", "sellTime6Pac",
@@ -23,7 +23,7 @@ public final class SettingsBody {
     };
 
     /** What the button changes, and what "back to normal" puts back. */
-    static final String[] CHANGED = {
+    public static final String[] CHANGED = {
         "cap1", "cap2", "cap3", "cap4", "cap5", "cap6",
         "time1on", "time2on", "time3on", "time4on", "time5on", "time6on",
         "peakAndVallery",   // the "Time of Use" switch: the timers do nothing while it is off
@@ -57,7 +57,7 @@ public final class SettingsBody {
                 s.put("cap" + i, target);
                 s.put("time" + i + "on", true);
             }
-            if (s.has("peakAndVallery")) s.put("peakAndVallery", 1);
+            if (s.has("peakAndVallery") && !isTrue(s.opt("peakAndVallery"))) s.put("peakAndVallery", 1);
         } catch (Exception ignored) {}
         return s;
     }
@@ -101,7 +101,7 @@ public final class SettingsBody {
     }
 
     /** Sunsynk sends these as true / "true" / 1, depending on the field and the day. */
-    static boolean isTrue(Object v) {
+    public static boolean isTrue(Object v) {
         if (v instanceof Boolean) return (Boolean) v;
         if (v instanceof Number) return ((Number) v).intValue() != 0;
         if (v instanceof String) return "true".equalsIgnoreCase((String) v) || "1".equals(v);
