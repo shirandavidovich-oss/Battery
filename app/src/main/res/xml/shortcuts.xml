@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="backup_on"
+        android:enabled="true"
+        android:icon="@drawable/shortcut_on"
+        android:shortcutShortLabel="@string/sc_on_short"
+        android:shortcutLongLabel="@string/sc_on_long">
+        <intent
+            android:action="com.shiran.battery.BACKUP_ON"
+            android:targetPackage="com.shiran.battery"
+            android:targetClass="com.shiran.battery.MainActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="backup_off"
+        android:enabled="true"
+        android:icon="@drawable/shortcut_off"
+        android:shortcutShortLabel="@string/sc_off_short"
+        android:shortcutLongLabel="@string/sc_off_long">
+        <intent
+            android:action="com.shiran.battery.BACKUP_OFF"
+            android:targetPackage="com.shiran.battery"
+            android:targetClass="com.shiran.battery.MainActivity" />
+    </shortcut>
+</shortcuts>
