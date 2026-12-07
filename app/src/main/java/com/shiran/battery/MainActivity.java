@@ -230,14 +230,27 @@ public class MainActivity extends Activity {
         row.setGravity(Gravity.CENTER);
         Button minus = small("−");
         Button plus = small("+");
+        for (Button b : new Button[]{minus, plus}) {
+            b.setMinWidth(0);
+            b.setMinimumWidth(0);
+            b.setMinHeight(0);
+            b.setMinimumHeight(0);
+            b.setPadding(0, 0, 0, 0);
+            b.setTextSize(22);
+            b.setBackground(round(GREY_BTN, 28));
+        }
         targetText = text("", 18, TEXT);
         targetText.setGravity(Gravity.CENTER);
         targetText.setPadding(dp(16), 0, dp(16), 0);
         minus.setOnClickListener(v -> setTarget(target - 5));
         plus.setOnClickListener(v -> setTarget(target + 5));
-        row.addView(plus);
-        row.addView(targetText);
-        row.addView(minus);
+        // fixed-size round buttons and the text taking the rest, so nothing is pushed off a narrow screen
+        LinearLayout.LayoutParams side = new LinearLayout.LayoutParams(dp(56), dp(56));
+        LinearLayout.LayoutParams middle = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        targetText.setPadding(dp(4), 0, dp(4), 0);
+        row.addView(plus, side);
+        row.addView(targetText, middle);
+        row.addView(minus, side);
         col.addView(row, matchWrap(dp(16)));
 
         spinner = new ProgressBar(this);
